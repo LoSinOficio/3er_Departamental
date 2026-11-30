@@ -59,7 +59,7 @@ El objetivo principal del proyecto es reforzar el diseño de software y la manip
 
 | Práctica | Tema | Archivo | Persistencia |
 | --- | --- | --- | --- |
-| 1 | Sistema escolar mediante ADT | [Practica_1.cpp](Practica_1.cpp) | CSV |
+| 1 | Sistema escolar mediante ADT | [Practica_1.cpp](Practica_1.cpp) | XML |
 | 2 | ADT y persistencia con archivos TXT | [Practica_2.cpp](Practica_2.cpp) | TXT |
 | 3 | ADT y persistencia con archivos JSON | [Practica_3.cpp](Practica_3.cpp) | JSON |
 | 5 | Grafos y paths | [practica5_gr.cpp](practica5_gr.cpp) | JSON |
@@ -173,7 +173,7 @@ Las prácticas de grafos, digrafos y árboles permitieron aplicar estructuras no
 
 ## 5. Referencias
 
-- [Practica_1.cpp](Practica_1.cpp): sistema escolar con persistencia CSV.
+- [Practica_1.cpp](Practica_1.cpp): sistema escolar con persistencia XML.
 - [Practica_2.cpp](Practica_2.cpp): persistencia TXT.
 - [Practica_3.cpp](Practica_3.cpp): persistencia JSON.
 - [practica5_gr.cpp](practica5_gr.cpp): grafos y paths.
