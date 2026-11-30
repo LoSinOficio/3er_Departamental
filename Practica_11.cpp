@@ -10,9 +10,9 @@
 using namespace std;
 
 // ==========================================
-// UTILIDAD DE TEXTO Y ESCAPE XML (SRP)
+// UTILIDAD DE TEXTO Y FORMATO CSV (SRP)
 // ==========================================
-class UtilXML {
+class UtilCSV {
 public:
     static string limpiar(const string& s) {
         size_t ini = s.find_first_not_of(" \t\r\n");
@@ -35,59 +35,95 @@ public:
         }
     }
 
-    static string escaparXML(const string& texto) {
-        string out;
-        out.reserve(texto.size());
-        for (char c : texto) {
-            if (c == '&') out += "&amp;";
-            else if (c == '<') out += "&lt;";
-            else if (c == '>') out += "&gt;";
-            else if (c == '"') out += "&quot;";
-            else if (c == '\'') out += "&apos;";
-            else out += c;
+    // Escapa un campo para CSV estandar (entrecomillado si contiene , " o saltos de linea)
+    static string escaparCampoCSV(const string& campo) {
+        bool necesitaComillas = campo.find_first_of(",\"\r\n") != string::npos;
+        string escapado;
+        escapado.reserve(campo.size() + 2);
+        for (char c : campo) {
+            if (c == '"') escapado += "\"\"";
+            else escapado += c;
         }
-        return out;
+        if (necesitaComillas) {
+            return "\"" + escapado + "\"";
+        }
+        return escapado;
     }
 
-    static string desescaparXML(const string& texto) {
-        string out;
-        out.reserve(texto.size());
-        for (size_t i = 0; i < texto.size(); ++i) {
-            if (texto[i] == '&') {
-                if (texto.compare(i, 5, "&amp;") == 0) {
-                    out += '&';
-                    i += 4;
-                } else if (texto.compare(i, 4, "&lt;") == 0) {
-                    out += '<';
-                    i += 3;
-                } else if (texto.compare(i, 4, "&gt;") == 0) {
-                    out += '>';
-                    i += 3;
-                } else if (texto.compare(i, 6, "&quot;") == 0) {
-                    out += '"';
-                    i += 5;
-                } else if (texto.compare(i, 6, "&apos;") == 0) {
-                    out += '\'';
-                    i += 5;
+    // Divide una linea CSV respetando campos entrecomillados
+    static vector<string> parsearLineaCSV(const string& linea) {
+        vector<string> campos;
+        string actual;
+        bool enComillas = false;
+
+        for (size_t i = 0; i < linea.size(); ++i) {
+            char c = linea[i];
+            if (c == '"') {
+                if (enComillas && i + 1 < linea.size() && linea[i + 1] == '"') {
+                    actual += '"';
+                    ++i;
                 } else {
-                    out += texto[i];
+                    enComillas = !enComillas;
                 }
+            } else if (c == ',' && !enComillas) {
+                campos.push_back(actual);
+                actual.clear();
             } else {
-                out += texto[i];
+                actual += c;
             }
         }
+        campos.push_back(actual);
+        return campos;
+    }
+
+    static vector<string> dividirPorSeparador(const string& texto, const string& sep) {
+        vector<string> partes;
+        if (texto.empty() || sep.empty()) return partes;
+
+        size_t inicio = 0;
+        size_t pos = 0;
+        while ((pos = texto.find(sep, inicio)) != string::npos) {
+            partes.push_back(texto.substr(inicio, pos - inicio));
+            inicio = pos + sep.size();
+        }
+        partes.push_back(texto.substr(inicio));
+        return partes;
+    }
+
+    // Escapa caracteres reservado para sub-estructuras dentro de una celda CSV
+    static string escaparSubcampo(const string& texto) {
+        string out = texto;
+        auto reemplazar = [&](const string& buscar, const string& reemplazo) {
+            size_t p = 0;
+            while ((p = out.find(buscar, p)) != string::npos) {
+                out.replace(p, buscar.size(), reemplazo);
+                p += reemplazo.size();
+            }
+        };
+        reemplazar("%", "%25");
+        reemplazar("||", "%7C%7C");
+        reemplazar("::", "%3A%3A");
+        reemplazar("^^", "%5E%5E");
         return out;
     }
 
-    static string extraerTag(const string& bloque, const string& tag) {
-        string apertura = "<" + tag + ">";
-        string cierre = "</" + tag + ">";
-        size_t pos1 = bloque.find(apertura);
-        if (pos1 == string::npos) return "";
-        size_t inicio = pos1 + apertura.size();
-        size_t pos2 = bloque.find(cierre, inicio);
-        if (pos2 == string::npos) return "";
-        return desescaparXML(bloque.substr(inicio, pos2 - inicio));
+    static string desescaparSubcampo(const string& texto) {
+        string out = texto;
+        auto reemplazar = [&](const string& buscar, const string& reemplazo) {
+            size_t p = 0;
+            while ((p = out.find(buscar, p)) != string::npos) {
+                out.replace(p, buscar.size(), reemplazo);
+                p += reemplazo.size();
+            }
+        };
+        reemplazar("^^", "^");
+        reemplazar("::", ":");
+        reemplazar("||", "|");
+        reemplazar("%5E%5E", "^^");
+        reemplazar("%3A%3A", "::");
+        reemplazar("%7C%7C", "||");
+        reemplazar("%25", "%");
+        return out;
     }
 };
 
@@ -113,30 +149,47 @@ public:
     const vector<string>& getDescripciones() const { return descripciones; }
 
     void agregarDescripcion(const string& desc) {
-        string limp = UtilXML::limpiar(desc);
+        string limp = UtilCSV::limpiar(desc);
         if (!limp.empty()) {
             descripciones.push_back(limp);
         }
     }
 
-    string aXML(int indent = 12) const {
-        string pad(indent, ' ');
-        string inner(indent + 4, ' ');
-        string descPad(indent + 8, ' ');
+    // Formato interno de registro: tipo::etiqueta::desc1^^desc2
+    string aSubcadenaCSV() const {
+        string tipoFinal = UtilCSV::limpiar(tipo).empty() ? "asignatura" : UtilCSV::limpiar(tipo);
+        string etqFinal = UtilCSV::limpiar(etiqueta).empty() ? "sin_etiqueta" : UtilCSV::limpiar(etiqueta);
 
-        string tipoFinal = UtilXML::limpiar(tipo).empty() ? "asignatura" : UtilXML::limpiar(tipo);
-        string etqFinal = UtilXML::limpiar(etiqueta).empty() ? "sin_etiqueta" : UtilXML::limpiar(etiqueta);
-
-        string xml = pad + "<registro_escolar>\n";
-        xml += inner + "<tipo>" + UtilXML::escaparXML(tipoFinal) + "</tipo>\n";
-        xml += inner + "<etiqueta>" + UtilXML::escaparXML(etqFinal) + "</etiqueta>\n";
-        xml += inner + "<descripciones>\n";
-        for (const auto& d : descripciones) {
-            xml += descPad + "<descripcion>" + UtilXML::escaparXML(d) + "</descripcion>\n";
+        string descsSerializados;
+        for (size_t i = 0; i < descripciones.size(); ++i) {
+            descsSerializados += UtilCSV::escaparSubcampo(descripciones[i]);
+            if (i + 1 < descripciones.size()) {
+                descsSerializados += "^^";
+            }
         }
-        xml += inner + "</descripciones>\n";
-        xml += pad + "</registro_escolar>\n";
-        return xml;
+
+        return UtilCSV::escaparSubcampo(tipoFinal) + "::" +
+               UtilCSV::escaparSubcampo(etqFinal) + "::" +
+               descsSerializados;
+    }
+
+    static RegistroEscolar desdeSubcadenaCSV(const string& bloque) {
+        vector<string> partes = UtilCSV::dividirPorSeparador(bloque, "::");
+        string tipo = (partes.size() > 0 && !UtilCSV::limpiar(partes[0]).empty())
+                          ? UtilCSV::desescaparSubcampo(partes[0])
+                          : "asignatura";
+        string etiqueta = (partes.size() > 1 && !UtilCSV::limpiar(partes[1]).empty())
+                              ? UtilCSV::desescaparSubcampo(partes[1])
+                              : "sin_etiqueta";
+
+        RegistroEscolar reg(tipo, etiqueta);
+        if (partes.size() > 2 && !partes[2].empty()) {
+            vector<string> descs = UtilCSV::dividirPorSeparador(partes[2], "^^");
+            for (const auto& d : descs) {
+                reg.agregarDescripcion(UtilCSV::desescaparSubcampo(d));
+            }
+        }
+        return reg;
     }
 
     void mostrar() const {
@@ -224,86 +277,58 @@ public:
         cout << " ]\n";
     }
 
-    string aXML() const {
-        string xml = "    <elemento_escolar>\n";
-        xml += "        <id>" + to_string(id) + "</id>\n";
-        xml += "        <nombre>" + UtilXML::escaparXML(nombre) + "</nombre>\n";
-
-        xml += "        <calificaciones>\n";
-        for (int c : calificaciones) {
-            xml += "            <calificacion>" + to_string(c) + "</calificacion>\n";
+    // Columnas CSV: id,nombre,calificaciones,registros_escolares
+    string aFilaCSV() const {
+        string calsStr;
+        for (size_t i = 0; i < calificaciones.size(); ++i) {
+            calsStr += to_string(calificaciones[i]);
+            if (i + 1 < calificaciones.size()) calsStr += ";";
         }
-        xml += "        </calificaciones>\n";
 
-        xml += "        <registros_escolares>\n";
+        string regsStr;
         if (ptrRegistros != nullptr) {
-            for (const auto& reg : *ptrRegistros) {
-                xml += reg.aXML(12);
+            for (size_t i = 0; i < ptrRegistros->size(); ++i) {
+                regsStr += (*ptrRegistros)[i].aSubcadenaCSV();
+                if (i + 1 < ptrRegistros->size()) regsStr += "||";
             }
         }
-        xml += "        </registros_escolares>\n";
 
-        xml += "    </elemento_escolar>\n";
-        return xml;
+        return to_string(id) + "," +
+               UtilCSV::escaparCampoCSV(nombre) + "," +
+               UtilCSV::escaparCampoCSV(calsStr) + "," +
+               UtilCSV::escaparCampoCSV(regsStr) + "\n";
     }
 };
 
 // ==========================================
 // 3. INTERFAZ DE PERSISTENCIA - OCP / DIP
 // ==========================================
-class IPersistenciaEscuelaXML {
+class IPersistenciaEscuelaCSV {
 public:
     virtual void escribir(const string& ruta, const vector<shared_ptr<ElementoEscolarADT>>& elementos) = 0;
     virtual vector<shared_ptr<ElementoEscolarADT>> leer(const string& ruta) = 0;
-    virtual ~IPersistenciaEscuelaXML() = default;
+    virtual ~IPersistenciaEscuelaCSV() = default;
 };
 
 // ==========================================
 // 4. IMPLEMENTACION CONCRETA - LSP / SRP
 // ==========================================
-class ManejadorEscuelaXML : public IPersistenciaEscuelaXML {
-private:
-    static RegistroEscolar parsearRegistroEscolar(const string& bloque) {
-        string tipo = UtilXML::extraerTag(bloque, "tipo");
-        if (tipo.empty()) tipo = "asignatura";
-
-        string etiqueta = UtilXML::extraerTag(bloque, "etiqueta");
-        if (etiqueta.empty()) etiqueta = "sin_etiqueta";
-
-        RegistroEscolar reg(tipo, etiqueta);
-
-        string bloqueDesc = UtilXML::extraerTag(bloque, "descripciones");
-        size_t pos = 0;
-        while ((pos = bloqueDesc.find("<descripcion>", pos)) != string::npos) {
-            size_t fin = bloqueDesc.find("</descripcion>", pos);
-            if (fin == string::npos) break;
-            string texto = UtilXML::desescaparXML(
-                bloqueDesc.substr(pos + 13, fin - (pos + 13))
-            );
-            reg.agregarDescripcion(texto);
-            pos = fin + 14;
-        }
-
-        return reg;
-    }
-
+class ManejadorEscuelaCSV : public IPersistenciaEscuelaCSV {
 public:
     void escribir(const string& ruta, const vector<shared_ptr<ElementoEscolarADT>>& elementos) override {
         ofstream archivo(ruta);
         if (!archivo.is_open()) {
-            cout << "\n[ERROR] No se pudo abrir el archivo XML para escritura en: " << ruta << "\n";
+            cout << "\n[ERROR] No se pudo abrir el archivo CSV para escritura en: " << ruta << "\n";
             return;
         }
 
-        archivo << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        archivo << "<sistema_escolar>\n";
+        archivo << "id,nombre,calificaciones,registros_escolares\n";
         for (const auto& elem : elementos) {
-            archivo << elem->aXML();
+            archivo << elem->aFilaCSV();
         }
-        archivo << "</sistema_escolar>\n";
 
         archivo.close();
-        cout << "\n[EXITO] Datos escolares guardados correctamente en: " << ruta << "\n";
+        cout << "\n[EXITO] Datos escolares guardados correctamente en CSV: " << ruta << "\n";
     }
 
     vector<shared_ptr<ElementoEscolarADT>> leer(const string& ruta) override {
@@ -311,63 +336,62 @@ public:
         ifstream archivo(ruta);
 
         if (!archivo.is_open()) {
-            cout << "\n[AVISO] No se encontro un archivo XML previo en la ruta. Se iniciara vacio.\n";
+            cout << "\n[AVISO] No se encontro un archivo CSV previo en la ruta. Se iniciara vacio.\n";
             return elementos;
         }
 
-        stringstream buffer;
-        buffer << archivo.rdbuf();
-        archivo.close();
-        string contenido = buffer.str();
+        string linea;
+        bool esPrimeraLinea = true;
 
-        size_t posElem = 0;
-        while ((posElem = contenido.find("<elemento_escolar>", posElem)) != string::npos) {
-            size_t finElem = contenido.find("</elemento_escolar>", posElem);
-            if (finElem == string::npos) break;
+        while (getline(archivo, linea)) {
+            string limpia = UtilCSV::limpiar(linea);
+            if (limpia.empty()) continue;
 
-            string bloqueElem = contenido.substr(posElem + 18, finElem - (posElem + 18));
+            if (esPrimeraLinea) {
+                esPrimeraLinea = false;
+                if (limpia.rfind("id,nombre,", 0) == 0) {
+                    continue;
+                }
+            }
+
+            vector<string> campos = UtilCSV::parsearLineaCSV(linea);
+            if (campos.size() < 2) continue;
 
             int id = 0;
-            if (!UtilXML::parsearEnteroSeguro(UtilXML::extraerTag(bloqueElem, "id"), id)) {
-                posElem = finElem + 19;
+            if (!UtilCSV::parsearEnteroSeguro(campos[0], id)) {
                 continue;
             }
 
-            string nombre = UtilXML::extraerTag(bloqueElem, "nombre");
+            string nombre = campos[1];
 
             vector<int> cals;
-            string bloqueCals = UtilXML::extraerTag(bloqueElem, "calificaciones");
-            size_t posCal = 0;
-            while ((posCal = bloqueCals.find("<calificacion>", posCal)) != string::npos) {
-                size_t finCal = bloqueCals.find("</calificacion>", posCal);
-                if (finCal == string::npos) break;
-                int val = 0;
-                if (UtilXML::parsearEnteroSeguro(
-                        bloqueCals.substr(posCal + 14, finCal - (posCal + 14)), val)) {
-                    cals.push_back(val);
+            if (campos.size() >= 3 && !UtilCSV::limpiar(campos[2]).empty()) {
+                vector<string> tokensCal = UtilCSV::dividirPorSeparador(campos[2], ";");
+                for (const auto& tok : tokensCal) {
+                    int val = 0;
+                    if (UtilCSV::parsearEnteroSeguro(tok, val)) {
+                        cals.push_back(val);
+                    }
                 }
-                posCal = finCal + 15;
             }
 
             vector<RegistroEscolar> regs;
-            string bloqueRegs = UtilXML::extraerTag(bloqueElem, "registros_escolares");
-            size_t posReg = 0;
-            while ((posReg = bloqueRegs.find("<registro_escolar>", posReg)) != string::npos) {
-                size_t finReg = bloqueRegs.find("</registro_escolar>", posReg);
-                if (finReg == string::npos) break;
-                regs.push_back(parsearRegistroEscolar(
-                    bloqueRegs.substr(posReg + 18, finReg - (posReg + 18))
-                ));
-                posReg = finReg + 19;
+            if (campos.size() >= 4 && !UtilCSV::limpiar(campos[3]).empty()) {
+                vector<string> bloquesReg = UtilCSV::dividirPorSeparador(campos[3], "||");
+                for (const auto& bloque : bloquesReg) {
+                    if (!UtilCSV::limpiar(bloque).empty()) {
+                        regs.push_back(RegistroEscolar::desdeSubcadenaCSV(bloque));
+                    }
+                }
             }
 
             elementos.push_back(
                 make_shared<ElementoEscolarADT>(id, move(nombre), move(cals), move(regs))
             );
-            posElem = finElem + 19;
         }
 
-        cout << "\n[EXITO] Datos escolares leidos y recuperados desde: " << ruta << "\n";
+        archivo.close();
+        cout << "\n[EXITO] Datos escolares leidos y recuperados desde CSV: " << ruta << "\n";
         return elementos;
     }
 };
@@ -378,10 +402,10 @@ public:
 class GestorEscuela {
 private:
     vector<shared_ptr<ElementoEscolarADT>> coleccionDatos;
-    unique_ptr<IPersistenciaEscuelaXML> persistencia;
+    unique_ptr<IPersistenciaEscuelaCSV> persistencia;
 
 public:
-    GestorEscuela(unique_ptr<IPersistenciaEscuelaXML> pers) : persistencia(move(pers)) {}
+    GestorEscuela(unique_ptr<IPersistenciaEscuelaCSV> pers) : persistencia(move(pers)) {}
 
     bool estaVacia() const {
         return coleccionDatos.empty();
@@ -538,20 +562,20 @@ namespace {
 // 6. FUNCION PRINCIPAL CON MENU INTERACTIVO
 // ==========================================
 int main() {
-    unique_ptr<IPersistenciaEscuelaXML> servicioXML = make_unique<ManejadorEscuelaXML>();
-    GestorEscuela sistema(move(servicioXML));
+    unique_ptr<IPersistenciaEscuelaCSV> servicioCSV = make_unique<ManejadorEscuelaCSV>();
+    GestorEscuela sistema(move(servicioCSV));
 
     int opcion;
-    string nombreArchivo = "escuela_adt.xml";
+    string nombreArchivo = "escuela_adt.csv";
 
     do {
         cout << "\n=========================================\n";
-        cout << "      MENU - SISTEMA ESCOLAR (XML)       \n";
+        cout << "      MENU - SISTEMA ESCOLAR (CSV)       \n";
         cout << "=========================================\n";
         cout << "1. Agregar nuevo registro escolar (ADT)\n";
         cout << "2. Ver registros en memoria RAM\n";
-        cout << "3. Guardar registros en archivo XML (Disco)\n";
-        cout << "4. Cargar registros desde archivo XML (Disco)\n";
+        cout << "3. Guardar registros en archivo CSV (Disco)\n";
+        cout << "4. Cargar registros desde archivo CSV (Disco)\n";
         cout << "5. Editar registro existente en memoria RAM\n";
         cout << "6. Eliminar registro existente en memoria RAM\n";
         cout << "7. Salir\n";
