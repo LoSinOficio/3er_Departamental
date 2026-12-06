@@ -1,5 +1,8 @@
 ﻿# Tercer Departamental - Abstracción y Uso de Datos
 
+[![Lenguaje](https://img.shields.io/badge/lenguaje-C%2B%2B-blue.svg)](https://isocpp.org/)
+[![Formato](https://img.shields.io/badge/persistencia-TXT%20%7C%20XML%20%7C%20JSON%20%7C%20CSV-orange.svg)](#2-prácticas-implementadas)
+
 ## Índice
 
 1. [Desarrollo](#1-desarrollo)
@@ -23,6 +26,19 @@ Los ejercicios incluyen tipos de dato abstracto, persistencia en disco y estruct
 - Construir y manipular un árbol binario de búsqueda.
 - Aplicar principios de diseño como SRP, OCP, LSP y DIP.
 
+### Organización del proyecto
+
+```text
+parcial3/
+├── Practica_1.cpp       # ADT escolar con XML
+├── Practica_2.cpp       # ADT de frutería con TXT
+├── Practica_3.cpp       # ADT de viajes con JSON
+├── practica5_gr.cpp     # Grafos con JSON
+├── Practica6_Di.cpp     # Digrafos con JSON
+├── Practica7_Ar.cpp     # Árbol binario de búsqueda con JSON
+└── Practica_11.cpp      # ADT escolar con CSV
+```
+
 ## 2. Prácticas implementadas
 
 | Práctica | Tema | Archivo | Persistencia |
@@ -30,9 +46,9 @@ Los ejercicios incluyen tipos de dato abstracto, persistencia en disco y estruct
 | 1 | Sistema escolar mediante ADT | [Practica_1.cpp](Practica_1.cpp) | XML |
 | 2 | Inventario de frutería mediante ADT | [Practica_2.cpp](Practica_2.cpp) | TXT |
 | 3 | Itinerarios de viajes mediante ADT | [Practica_3.cpp](Practica_3.cpp) | JSON |
-| 5 | Gestión de grafos y paths | [practica5_gr.cpp](practica5_Gr.cpp) | JSON seleccionado por el usuario |
-| 6 | Gestión de digrafos y paths | [Practica6_Di.cpp](Practica6_Di.cpp) | JSON seleccionado por el usuario |
-| 7 | Árbol binario de búsqueda | [Practica7_Ar.cpp](Practica7_Ar.cpp) | JSON seleccionado por el usuario |
+| 5 | Gestión de grafos y paths | [practica5_gr.cpp](practica5_gr.cpp) | JSON |
+| 6 | Gestión de digrafos y paths | [Practica6_Di.cpp](Practica6_Di.cpp) | JSON |
+| 7 | Árbol binario de búsqueda | [Practica7_Ar.cpp](Practica7_Ar.cpp) | JSON |
 | 11 | Sistema escolar mediante ADT | [Practica_11.cpp](Practica_11.cpp) | CSV |
 
 ### 2.1 Tipos de dato abstracto y persistencia
@@ -53,22 +69,23 @@ La práctica 5 permite crear varios grafos y seleccionar uno como activo. Cada g
 - Una lista `path` con nodos seleccionados.
 - Operaciones BFS y búsqueda de rutas por número de tramos, tiempo o costo.
 
-La persistencia se realiza al ingresar el nombre o la ruta del archivo JSON desde el menú.
+La información se guarda y carga mediante JSON. Los nombres o rutas de archivos son solicitados desde el menú.
 
 ### 2.3 Digrafos
 
 La práctica 6 permite crear varios digrafos y seleccionar uno como activo. Los arcos incluyen nodo inicial, nodo final, etiqueta, tiempo y costo.
 
-Incluye recorrido BFS, rutas dirigidas y búsquedas por número de arcos, tiempo o costo. Al igual que la práctica 5, solicita el archivo JSON al guardar o cargar.
+Incluye recorrido BFS, rutas dirigidas y búsquedas por número de arcos, tiempo o costo. Al igual que la práctica 5, permite indicar el archivo JSON al guardar o cargar.
 
 ### 2.4 Árbol binario de búsqueda
 
-La práctica 7 solicita al inicio una cantidad de valores y luego permite:
+La práctica 7 permite construir un árbol binario de búsqueda con las siguientes operaciones:
 
 - Insertar y eliminar nodos sin permitir valores duplicados.
-- Buscar un nodo.
+- Buscar un nodo dentro del árbol.
 - Mostrar recorridos inorden, preorden y postorden.
-- Guardar y cargar el árbol desde un archivo JSON indicado por el usuario.
+- Guardar los valores en JSON en recorrido preorden.
+- Cargar los valores desde un archivo JSON indicado por el usuario.
 
 ## 3. Compilación y ejecución
 
@@ -101,7 +118,7 @@ Ejecutar:
 .\practica11.exe
 ```
 
-Los archivos de datos se crean o buscan en el directorio desde el cual se ejecuta el programa.
+Los archivos de datos se crean o buscan en el directorio desde el cual se ejecuta el programa. Al abrir una terminal en otra ubicación, utilice rutas absolutas o vuelva a ubicarse en la carpeta del proyecto.
 
 ## 4. Conclusiones
 
