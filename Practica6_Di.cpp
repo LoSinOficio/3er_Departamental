@@ -3,7 +3,6 @@
 #include <sstream>
 #include <vector>
 #include <list>
-#include <queue>
 #include <map>
 #include <string>
 #include <limits>
@@ -11,137 +10,80 @@
 
 using namespace std;
 
-struct Nodo { int id; string et; };
-struct Tramo { int ni, nf; string a; double tiempo, cost; };
+struct ArcoDirigido {
+    string ni, nf, a;
+    int tiempo;
+    double cost;
 
-class Digrafo {
-private:
-    void imprimirRuta(const vector<int>& ruta, const string& titulo) const {
-        if (ruta.empty()) { cout << "No existe ruta.\n"; return; }
-        cout << titulo << ": ";
-        for (size_t i = 0; i < ruta.size(); ++i)
-            cout << ruta[i] << (i + 1 < ruta.size() ? " -> " : "\n");
+    void mostrar() const {
+        cout << "(" << ni << " -> " << nf << ", a:" << a
+             << ", tiempo:" << tiempo << ", cost:" << cost << ")";
     }
 
-    double pesoTramo(const Tramo& t, int criterio) const {
-        return (criterio == 1) ? t.tiempo : t.cost;
+    string json() const {
+        ostringstream s;
+        s << "{\"ni\":\"" << ni << "\",\"nf\":\"" << nf << "\",\"a\":\"" << a
+          << "\",\"tiempo\":" << tiempo << ",\"cost\":" << cost << "}";
+        return s.str();
     }
+};
 
+class DigrafoCuaderno {
 public:
     string nombre;
-    vector<Nodo> V;
-    vector<Tramo> A;
-    list<Nodo> path;
+    vector<string> V;
+    vector<ArcoDirigido> A;
+    list<ArcoDirigido> path;
 
-    Digrafo(string n = "") : nombre(n) {}
+    DigrafoCuaderno(const string& n = "D1") : nombre(n) {}
 
-    bool addVertice(int id, string et = "") {
-        for (size_t i = 0; i < V.size(); ++i) if (V[i].id == id) return false;
-        V.push_back({id, et.empty() ? "V" + to_string(id) : et});
+    void addV(const string& v) {
+        if (!v.empty() && find(V.begin(), V.end(), v) == V.end()) V.push_back(v);
+    }
+
+    bool delV(const string& v) {
+        vector<string>::iterator it = find(V.begin(), V.end(), v);
+        if (it == V.end()) return false;
+        V.erase(it);
         return true;
     }
 
-    void addTramo(int ni, int nf, string a, double t, double c) {
-        addVertice(ni); addVertice(nf);
-        A.push_back({ni, nf, a, t, c});
+    void addA(const string& ni, const string& nf, const string& a, int t, double c) {
+        addV(ni); addV(nf); A.push_back({ni, nf, a.substr(0, 3), t, c});
     }
 
-    bool addPath(int id) {
-        for (size_t i = 0; i < V.size(); ++i)
-            if (V[i].id == id) { path.push_back(V[i]); return true; }
-        return false;
+    void addP(const string& ni, const string& nf, const string& a, int t, double c) {
+        addV(ni); addV(nf); path.push_back({ni, nf, a.substr(0, 3), t, c});
     }
 
     void mostrar() const {
-        cout << "\n--- Digrafo: " << nombre << " ---\nV: ";
-        for (size_t i = 0; i < V.size(); ++i) cout << V[i].id << "(" << V[i].et << ") ";
-        cout << "\nA:\n";
-        for (size_t i = 0; i < A.size(); ++i)
-            cout << "  [" << i << "] " << A[i].ni << " -> " << A[i].nf
-                 << " (" << A[i].a << ", t=" << A[i].tiempo << ", c=" << A[i].cost << ")\n";
-        cout << "path: ";
-        for (list<Nodo>::const_iterator it = path.begin(); it != path.end(); ++it) cout << it->id << " ";
-        cout << "\n";
+        cout << "\n=== DIGRAFO [" << nombre << "] ===\nV = { ";
+        for (size_t i = 0; i < V.size(); ++i) cout << V[i] << (i + 1 < V.size() ? ", " : "");
+        cout << " }\nA = { ";
+        for (size_t i = 0; i < A.size(); ++i) cout << A[i].a << (i + 1 < A.size() ? ", " : "");
+        cout << " }\nArcos (ni -> nf):\n";
+        for (size_t i = 0; i < A.size(); ++i) {
+            cout << "  [" << i + 1 << "] "; A[i].mostrar(); cout << "\n";
+        }
+        cout << "Path:\n";
+        int tSum = 0; double cSum = 0.0;
+        for (list<ArcoDirigido>::const_iterator it = path.begin(); it != path.end(); ++it) {
+            cout << "  "; it->mostrar(); cout << "\n";
+            tSum += it->tiempo; cSum += it->cost;
+        }
+        if (!path.empty()) cout << "  Total -> tiempo: " << tSum << " | cost: " << cSum << "\n";
     }
 
-    void bfs(int inicio) const {
-        map<int, bool> vis; queue<int> q;
-        vis[inicio] = true; q.push(inicio);
-        cout << "BFS: ";
-        while (!q.empty()) {
-            int u = q.front(); q.pop(); cout << u << " ";
-            for (size_t i = 0; i < A.size(); ++i) {
-                if (A[i].ni == u && !vis[A[i].nf]) { vis[A[i].nf] = true; q.push(A[i].nf); }
-            }
-        }
-        cout << "\n";
-    }
-
-    void rutaMasCortaPasos(int origen, int destino) const {
-        map<int, bool> vis; map<int, int> padre; queue<int> q;
-        vis[origen] = true; padre[origen] = -1; q.push(origen);
-        while (!q.empty()) {
-            int u = q.front(); q.pop();
-            if (u == destino) break;
-            for (size_t i = 0; i < A.size(); ++i) {
-                if (A[i].ni == u && !vis[A[i].nf]) {
-                    vis[A[i].nf] = true; padre[A[i].nf] = u; q.push(A[i].nf);
-                }
-            }
-        }
-        if (!vis[destino]) { cout << "No hay ruta dirigida de " << origen << " a " << destino << ".\n"; return; }
-        vector<int> ruta;
-        for (int curr = destino; curr != -1; curr = padre[curr]) ruta.push_back(curr);
-        reverse(ruta.begin(), ruta.end());
-        imprimirRuta(ruta, "Ruta dirigida mas corta (menos arcos)");
-    }
-
-    // criterio: 1 = tiempo, 2 = cost
-    void rutaMasCortaPeso(int origen, int destino, int criterio) const {
-        const double INF = numeric_limits<double>::infinity();
-        map<int, double> dist; map<int, int> padre;
-        for (size_t i = 0; i < V.size(); ++i) { dist[V[i].id] = INF; padre[V[i].id] = -1; }
-        if (dist.find(origen) == dist.end() || dist.find(destino) == dist.end()) {
-            cout << "Vertice inexistente en V.\n"; return;
-        }
-        dist[origen] = 0.0;
-        for (size_t k = 0; k < V.size(); ++k) {
-            int u = -1; double mejor = INF;
-            for (size_t i = 0; i < V.size(); ++i) {
-                int id = V[i].id;
-                if (dist[id] < mejor) { mejor = dist[id]; u = id; }
-            }
-            if (u == -1 || u == destino) break;
-            for (size_t i = 0; i < A.size(); ++i) {
-                if (A[i].ni == u) {
-                    int v = A[i].nf;
-                    double nd = dist[u] + pesoTramo(A[i], criterio);
-                    if (nd < dist[v]) { dist[v] = nd; padre[v] = u; }
-                }
-            }
-        }
-        if (dist[destino] == INF) { cout << "No hay ruta dirigida de " << origen << " a " << destino << ".\n"; return; }
-        vector<int> ruta;
-        for (int curr = destino; curr != -1; curr = padre[curr]) ruta.push_back(curr);
-        reverse(ruta.begin(), ruta.end());
-        string etq = (criterio == 1) ? "tiempo" : "cost";
-        imprimirRuta(ruta, "Ruta dirigida mas corta por " + etq + " (" + to_string(dist[destino]) + ")");
-    }
-
-    string toJson() const {
+    string json() const {
         ostringstream s;
         s << "{\"nombre\":\"" << nombre << "\",\"V\":[";
-        for (size_t i = 0; i < V.size(); ++i)
-            s << (i ? "," : "") << "{\"id\":" << V[i].id << ",\"et\":\"" << V[i].et << "\"}";
+        for (size_t i = 0; i < V.size(); ++i) s << (i ? "," : "") << "\"" << V[i] << "\"";
         s << "],\"A\":[";
-        for (size_t i = 0; i < A.size(); ++i)
-            s << (i ? "," : "") << "{\"ni\":" << A[i].ni << ",\"nf\":" << A[i].nf
-              << ",\"a\":\"" << A[i].a << "\",\"t\":" << A[i].tiempo << ",\"c\":" << A[i].cost << "}";
+        for (size_t i = 0; i < A.size(); ++i) s << (i ? "," : "") << A[i].json();
         s << "],\"path\":[";
-        bool first = true;
-        for (list<Nodo>::const_iterator it = path.begin(); it != path.end(); ++it) {
-            s << (first ? "" : ",") << "{\"id\":" << it->id << ",\"et\":\"" << it->et << "\"}";
-            first = false;
+        bool f = true;
+        for (list<ArcoDirigido>::const_iterator it = path.begin(); it != path.end(); ++it) {
+            s << (f ? "" : ",") << it->json(); f = false;
         }
         s << "]}";
         return s.str();
@@ -149,160 +91,152 @@ public:
 };
 
 class Aplicacion {
-    map<string, Digrafo> digrafos;
-    string activo;
+    map<string, DigrafoCuaderno> digrafos;
+    string activo, archivo;
 
-    int leerInt(string msg) {
-        int x;
-        while (cout << msg && !(cin >> x)) {
-            cin.clear(); cin.ignore(numeric_limits<streamsize>::max(), '\n');
-        }
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    int leerInt(const string& m) {
+        int x; while (cout << m && !(cin >> x)) { cin.clear(); cin.ignore(numeric_limits<streamsize>::max(), '\n'); }
         return x;
     }
 
-    double leerDbl(string msg) {
-        double x;
-        while (cout << msg && !(cin >> x)) {
-            cin.clear(); cin.ignore(numeric_limits<streamsize>::max(), '\n');
-        }
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    double leerDbl(const string& m) {
+        double x; while (cout << m && !(cin >> x)) { cin.clear(); cin.ignore(numeric_limits<streamsize>::max(), '\n'); }
         return x;
     }
 
-    string leerStr(string msg) {
-        string s; cout << msg; getline(cin, s); return s;
+    string leerStr(const string& m) { string s; cout << m; cin >> s; return s; }
+    bool ok() const { return !activo.empty() && digrafos.find(activo) != digrafos.end(); }
+
+    static string getStr(const string& b, const string& k) {
+        string p = "\"" + k + "\":\""; size_t i = b.find(p); if (i == string::npos) return "";
+        i += p.size(); size_t f = b.find("\"", i); return f == string::npos ? "" : b.substr(i, f - i);
     }
 
-    bool ok() {
-        if (activo.empty()) { cout << "Sin digrafo activo.\n"; return false; }
-        return true;
+    static double getNum(const string& b, const string& k) {
+        string p = "\"" + k + "\":"; size_t i = b.find(p);
+        return i == string::npos ? 0.0 : stod(b.substr(i + p.size()));
     }
 
-    void guardarJson() {
-        ofstream out(leerStr("Archivo JSON: "));
-        out << "{\"digrafos\":[";
-        bool first = true;
-        for (map<string, Digrafo>::iterator it = digrafos.begin(); it != digrafos.end(); ++it) {
-            out << (first ? "" : ",") << it->second.toJson(); first = false;
+    void parseArcos(const string& txt, size_t pos, const string& tag, bool esPath, DigrafoCuaderno& d) {
+        size_t ini = txt.find("\"" + tag + "\":[", pos), fin = txt.find("]", ini);
+        if (ini == string::npos || fin == string::npos) return;
+        string sub = txt.substr(ini + tag.size() + 3, fin - ini - tag.size() - 3);
+        for (size_t o = 0; (o = sub.find("{\"ni\":", o)) != string::npos; ) {
+            size_t o2 = sub.find("}", o); string it = sub.substr(o, o2 - o + 1);
+            if (esPath) d.addP(getStr(it, "ni"), getStr(it, "nf"), getStr(it, "a"), (int)getNum(it, "tiempo"), getNum(it, "cost"));
+            else d.addA(getStr(it, "ni"), getStr(it, "nf"), getStr(it, "a"), (int)getNum(it, "tiempo"), getNum(it, "cost"));
+            o = o2 + 1;
         }
-        out << "]}\n";
-        cout << "Guardado.\n";
     }
 
-    void cargarJson() {
-        ifstream in(leerStr("Archivo JSON: "));
-        if (!in) { cout << "No se pudo abrir.\n"; return; }
-        string txt((istreambuf_iterator<char>(in)), istreambuf_iterator<char>());
-        size_t pos = 0;
-        while ((pos = txt.find("\"nombre\":\"", pos)) != string::npos) {
-            size_t n1 = pos + 10, n2 = txt.find("\"", n1);
-            string nom = txt.substr(n1, n2 - n1);
-            Digrafo g(nom);
-            size_t p = 0;
-            while ((p = txt.find("{\"id\":", p)) != string::npos && p < txt.find("\"nombre\":\"", n2)) {
-                int id = stoi(txt.substr(p + 6));
-                size_t e1 = txt.find("\"et\":\"", p) + 6, e2 = txt.find("\"", e1);
-                g.addVertice(id, txt.substr(e1, e2 - e1)); p = e2;
-            }
-            p = 0;
-            while ((p = txt.find("{\"ni\":", p)) != string::npos && p < txt.find("\"nombre\":\"", n2)) {
-                int ni = stoi(txt.substr(p + 6));
-                int nf = stoi(txt.substr(txt.find("\"nf\":", p) + 5));
-                size_t a1 = txt.find("\"a\":\"", p) + 5, a2 = txt.find("\"", a1);
-                double t = stod(txt.substr(txt.find("\"t\":", p) + 4));
-                double c = stod(txt.substr(txt.find("\"c\":", p) + 4));
-                g.addTramo(ni, nf, txt.substr(a1, a2 - a1), t, c); p = a2;
-            }
-            digrafos[nom] = g; activo = nom; pos = n2;
+    void guardar() const {
+        if (digrafos.empty()) { cout << "Sin digrafos.\n"; return; }
+        ofstream out(archivo.c_str()); out << "{\"digrafos\":["; bool f = true;
+        for (map<string, DigrafoCuaderno>::const_iterator it = digrafos.begin(); it != digrafos.end(); ++it) {
+            out << (f ? "" : ",") << it->second.json(); f = false;
         }
-        cout << "Cargado.\n";
+        out << "]}\n"; cout << "Guardado en " << archivo << "\n";
+    }
+
+    void cargar() {
+        ifstream in(archivo.c_str()); if (!in) { cout << "No existe " << archivo << "\n"; return; }
+        string txt((istreambuf_iterator<char>(in)), istreambuf_iterator<char>()); digrafos.clear();
+        for (size_t pos = 0; (pos = txt.find("{\"nombre\":\"", pos)) != string::npos; pos += 10) {
+            string nom = getStr(txt.substr(pos), "nombre"); if (nom.empty()) continue;
+            DigrafoCuaderno d(nom);
+            size_t v1 = txt.find("\"V\":[", pos), v2 = txt.find("]", v1);
+            if (v1 != string::npos && v2 != string::npos) {
+                string sub = txt.substr(v1 + 5, v2 - v1 - 5);
+                for (size_t q = 0; (q = sub.find("\"", q)) != string::npos; ) {
+                    size_t q2 = sub.find("\"", q + 1); if (q2 == string::npos) break;
+                    d.addV(sub.substr(q + 1, q2 - q - 1)); q = q2 + 1;
+                }
+            }
+            parseArcos(txt, pos, "A", false, d);
+            parseArcos(txt, pos, "path", true, d);
+            digrafos[nom] = d; activo = nom;
+        }
+        cout << "Cargados " << digrafos.size() << " digrafo(s).\n";
     }
 
     void editar() {
-        if (!ok()) return;
-        Digrafo& g = digrafos[activo];
-        int op = leerInt("1. Editar vertice  2. Editar tramo: ");
-        if (op == 1) {
-            int id = leerInt("ID: ");
-            for (size_t i = 0; i < g.V.size(); ++i)
-                if (g.V[i].id == id) g.V[i].et = leerStr("Nueva etiqueta: ");
-        } else if (op == 2) {
-            size_t i = leerInt("Indice tramo: ");
-            if (i < g.A.size()) {
-                g.A[i].ni = leerInt("ni: "); g.A[i].nf = leerInt("nf: ");
-                g.A[i].a = leerStr("a: "); g.A[i].tiempo = leerDbl("tiempo: "); g.A[i].cost = leerDbl("cost: ");
-            }
+        if (!ok()) { cout << "Sin digrafo activo.\n"; return; }
+        DigrafoCuaderno& d = digrafos[activo];
+        for (size_t i = 0; i < d.A.size(); ++i) { cout << "  " << (i + 1) << ". "; d.A[i].mostrar(); cout << "\n"; }
+        size_t i = static_cast<size_t>(leerInt("Numero de arco a editar: ")) - 1;
+        if (i < d.A.size()) {
+            string ni = leerStr("ni: "), nf = leerStr("nf: "), a = leerStr("a: ");
+            d.A[i] = {ni, nf, a.substr(0, 3), leerInt("tiempo: "), leerDbl("cost: ")};
+            d.addV(ni); d.addV(nf); cout << "Actualizado.\n";
         }
     }
 
     void eliminar() {
-        if (!ok()) return;
-        Digrafo& g = digrafos[activo];
-        int op = leerInt("1. Vertice  2. Tramo  3. Path  4. Digrafo: ");
+        int op = leerInt("1. Digrafo  2. Vertice  3. Arco: ");
         if (op == 1) {
-            int id = leerInt("ID: ");
-            for (size_t i = 0; i < g.V.size(); ) if (g.V[i].id == id) g.V.erase(g.V.begin() + i); else ++i;
-            for (size_t i = 0; i < g.A.size(); ) if (g.A[i].ni == id || g.A[i].nf == id) g.A.erase(g.A.begin() + i); else ++i;
-        } else if (op == 2) {
-            size_t i = leerInt("Indice tramo: ");
-            if (i < g.A.size()) g.A.erase(g.A.begin() + i);
-        } else if (op == 3) {
-            if (!g.path.empty()) g.path.pop_back();
-        } else if (op == 4) {
-            digrafos.erase(activo); activo.clear();
+            string n = leerStr("Nombre digrafo: ");
+            if (digrafos.erase(n)) {
+                if (activo == n) activo = digrafos.empty() ? "" : digrafos.begin()->first;
+                cout << "Eliminado.\n";
+            }
+        } else if (op == 2 && ok()) {
+            cout << (digrafos[activo].delV(leerStr("Vertice: ")) ? "Eliminado.\n" : "No existe.\n");
+        } else if (op == 3 && ok()) {
+            DigrafoCuaderno& d = digrafos[activo];
+            for (size_t i = 0; i < d.A.size(); ++i) { cout << "  " << (i + 1) << ". "; d.A[i].mostrar(); cout << "\n"; }
+            size_t i = static_cast<size_t>(leerInt("Numero de arco: ")) - 1;
+            if (i < d.A.size()) { d.A.erase(d.A.begin() + static_cast<long>(i)); cout << "Eliminado.\n"; }
         }
     }
 
 public:
-    string getGrafoActivo() const { return activo; }
+    explicit Aplicacion(const string& f = "digrafos_cuaderno.json") : archivo(f) {}
 
     void ejecutar() {
-        int opcion;
+        int op;
         do {
-            cout << "     MENU - GESTION DE MULTIPLES DIGRAFOS Y PATH (JSON)  \n";
-            cout << "     Grafo activo: " << (getGrafoActivo().empty() ? "Ninguno" : getGrafoActivo()) << "\n";
-            cout << "=========================================================\n";
-            cout << "1. Crear o seleccionar grafo activo\n";
-            cout << "2. Agregar vertice a V (en grafo activo)\n";
-            cout << "3. Agregar tramo a A (ni, nf, a, tiempo, cost)\n";
-            cout << "4. Agregar tramo a path (list<Nodo>)\n";
-            cout << "5. Elegir que grafo quieres ver\n";
-            cout << "6. Guardar todos los grafos en archivo JSON\n";
-            cout << "7. Cargar grafos desde archivo JSON\n";
-            cout << "8. Editar elemento existente en memoria RAM\n";
-            cout << "9. Eliminar elemento existente en memoria RAM\n";
-            cout << "10. Salir\n";
-            opcion = leerInt("Selecciona una opcion: ");
+            cout << "\n=========================================================\n"
+                 << "     MENU - GESTION DE MULTIPLES DIGRAFOS Y PATH (JSON)  \n"
+                 << "     Digrafo activo: " << (activo.empty() ? "Ninguno" : activo) << "\n"
+                 << "=========================================================\n"
+                 << " 1. Crear o seleccionar digrafo activo\n"
+                 << " 2. Agregar vertice a V (en digrafo activo)\n"
+                 << " 3. Agregar arco dirigido a A (ni -> nf, a, tiempo, cost)\n"
+                 << " 4. Agregar arco a path (list<Arco>)\n"
+                 << " 5. Elegir que digrafo quieres ver\n"
+                 << " 6. Guardar todos los digrafos en archivo JSON\n"
+                 << " 7. Cargar digrafos desde archivo JSON\n"
+                 << " 8. Editar elemento existente en memoria RAM\n"
+                 << " 9. Eliminar elemento existente en memoria RAM\n"
+                 << "10. Salir\n"
+                 << "=========================================================\n";
+            op = leerInt("Selecciona una opcion: ");
 
-            if (opcion == 1) {
-                string nom = leerStr("Nombre del digrafo: ");
-                if (digrafos.find(nom) == digrafos.end()) digrafos[nom] = Digrafo(nom);
-                activo = nom;
-            } else if (opcion == 2 && ok()) {
-                digrafos[activo].addVertice(leerInt("ID: "), leerStr("Etiqueta: "));
-            } else if (opcion == 3 && ok()) {
-                digrafos[activo].addTramo(leerInt("ni: "), leerInt("nf: "), leerStr("a: "), leerDbl("tiempo: "), leerDbl("cost: "));
-            } else if (opcion == 4 && ok()) {
-                if (!digrafos[activo].addPath(leerInt("ID nodo a path: "))) cout << "No existe en V.\n";
-            } else if (opcion == 5) {
-                for (map<string, Digrafo>::iterator it = digrafos.begin(); it != digrafos.end(); ++it)
+            if (op == 1) {
+                for (map<string, DigrafoCuaderno>::const_iterator it = digrafos.begin(); it != digrafos.end(); ++it)
+                    cout << " - " << it->first << (it->first == activo ? " [ACTIVO]" : "") << "\n";
+                string n = leerStr("Nombre: ");
+                if (digrafos.find(n) == digrafos.end()) digrafos[n] = DigrafoCuaderno(n);
+                activo = n;
+            } else if (op == 2 && ok()) {
+                int c = leerInt("Cantidad: ");
+                for (int i = 0; i < c; ++i) digrafos[activo].addV(leerStr("Vertice: "));
+            } else if (op == 3 && ok()) {
+                int c = leerInt("Cantidad: ");
+                for (int i = 0; i < c; ++i) digrafos[activo].addA(leerStr("ni: "), leerStr("nf: "), leerStr("a: "), leerInt("tiempo: "), leerDbl("cost: "));
+            } else if (op == 4 && ok()) {
+                int c = leerInt("Cantidad: ");
+                for (int i = 0; i < c; ++i) digrafos[activo].addP(leerStr("ni: "), leerStr("nf: "), leerStr("a: "), leerInt("tiempo: "), leerDbl("cost: "));
+            } else if (op == 5) {
+                for (map<string, DigrafoCuaderno>::const_iterator it = digrafos.begin(); it != digrafos.end(); ++it)
                     cout << " - " << it->first << "\n";
-                string nom = leerStr("Cual ver: ");
-                if (digrafos.find(nom) != digrafos.end()) {
-                    Digrafo& g = digrafos[nom];
-                    g.mostrar();
-                    int opR = leerInt("1. BFS  2. Ruta corta (arcos)  3. Ruta corta (tiempo)  4. Ruta corta (cost)  0. Nada: ");
-                    if (opR == 1) g.bfs(leerInt("Inicio: "));
-                    else if (opR == 2) g.rutaMasCortaPasos(leerInt("Origen: "), leerInt("Destino: "));
-                    else if (opR == 3) g.rutaMasCortaPeso(leerInt("Origen: "), leerInt("Destino: "), 1);
-                    else if (opR == 4) g.rutaMasCortaPeso(leerInt("Origen: "), leerInt("Destino: "), 2);
-                }
-            } else if (opcion == 6) guardarJson();
-            else if (opcion == 7) cargarJson();
-            else if (opcion == 8) editar();
-            else if (opcion == 9) eliminar();
-        } while (opcion != 10);
+                map<string, DigrafoCuaderno>::const_iterator it = digrafos.find(leerStr("Cual ver: "));
+                if (it != digrafos.end()) it->second.mostrar();
+            } else if (op == 6) guardar();
+            else if (op == 7) cargar();
+            else if (op == 8) editar();
+            else if (op == 9) eliminar();
+        } while (op != 10);
     }
 };
 
