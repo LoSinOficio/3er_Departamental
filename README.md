@@ -73,9 +73,22 @@ La información se guarda y carga mediante JSON. Los nombres o rutas de archivos
 
 ### 2.3 Digrafos
 
-La práctica 6 permite crear varios digrafos y seleccionar uno como activo. Los arcos incluyen nodo inicial, nodo final, etiqueta, tiempo y costo.
+La práctica 6 permite crear varios digrafos y seleccionar uno como activo. Cada digrafo contiene:
 
-Incluye recorrido BFS, rutas dirigidas y búsquedas por número de arcos, tiempo o costo. Al igual que la práctica 5, permite indicar el archivo JSON al guardar o cargar.
+- Vértices únicos en el conjunto `V`.
+- Arcos dirigidos con nodo inicial, nodo final, etiqueta, tiempo y costo.
+- Una lista enlazada `path` que almacena arcos seleccionados o calculados.
+- Operaciones para agregar, editar y eliminar digrafos, vértices y arcos.
+- Cálculo de la ruta más corta mediante el algoritmo de Dijkstra.
+
+Dijkstra admite optimizar la ruta dirigida entre un vértice origen y uno destino por:
+
+- **Tiempo:** suma acumulada del campo `tiempo` de los arcos.
+- **Costo:** suma acumulada del campo `cost` de los arcos.
+
+El resultado puede mostrarse solamente en consola o guardarse en `path`, reemplazando la ruta previamente almacenada. La información se conserva en el archivo JSON `digrafos_cuaderno.json`, con los datos de los digrafos, sus vértices, arcos y rutas en `path`.
+
+El menú ofrece 11 opciones: gestión de varios digrafos, selección del digrafo activo, edición y eliminación en memoria, persistencia JSON y cálculo de rutas dirigidas por Dijkstra.
 
 ### 2.4 Árbol binario de búsqueda
 
