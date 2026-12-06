@@ -4,6 +4,7 @@
 #include <vector>
 #include <list>
 #include <map>
+#include <queue>
 #include <string>
 #include <limits>
 #include <algorithm>
@@ -123,6 +124,84 @@ public:
 
     void limpiarPath() {
         path.clear();
+    }
+
+    // ---------------------------------------------------------
+    // Ruta mas corta con Dijkstra (criterio: 't' tiempo, 'c' cost)
+    // ---------------------------------------------------------
+    void calcularRutaMasCorta(const string& origen, const string& destino, char criterio, bool guardarEnPath) {
+        if (!existeVertice(origen) || !existeVertice(destino)) {
+            cout << "Origen o destino no existe en V.\n";
+            return;
+        }
+
+        const double INF = numeric_limits<double>::infinity();
+        map<string, double> dist;
+        map<string, string> padre;
+        map<string, NodoTramo> tramoPrevio;
+
+        for (size_t i = 0; i < V.size(); ++i) {
+            dist[V[i]] = INF;
+        }
+        dist[origen] = 0.0;
+
+        typedef pair<double, string> Estado;
+        priority_queue<Estado, vector<Estado>, greater<Estado> > pq;
+        pq.push(make_pair(0.0, origen));
+
+        while (!pq.empty()) {
+            double dAct = pq.top().first;
+            string u = pq.top().second;
+            pq.pop();
+
+            if (dAct > dist[u]) continue;
+            if (u == destino) break;
+
+            for (size_t i = 0; i < A.size(); ++i) {
+                if (A[i].ni == u) {
+                    string v = A[i].nf;
+                    double peso = (criterio == 'c') ? A[i].cost : static_cast<double>(A[i].tiempo);
+                    if (peso < 0) continue;
+
+                    if (dist[u] + peso < dist[v]) {
+                        dist[v] = dist[u] + peso;
+                        padre[v] = u;
+                        tramoPrevio[v] = A[i];
+                        pq.push(make_pair(dist[v], v));
+                    }
+                }
+            }
+        }
+
+        if (dist[destino] == INF) {
+            cout << "No existe ruta de " << origen << " a " << destino << ".\n";
+            return;
+        }
+
+        vector<NodoTramo> ruta;
+        string actual = destino;
+        while (actual != origen) {
+            ruta.push_back(tramoPrevio[actual]);
+            actual = padre[actual];
+        }
+        reverse(ruta.begin(), ruta.end());
+
+        int tTotal = 0;
+        double cTotal = 0.0;
+        cout << "\nRuta mas corta (" << origen << " -> " << destino << ") por "
+             << (criterio == 'c' ? "cost" : "tiempo") << ":\n";
+
+        if (guardarEnPath) path.clear();
+        for (size_t i = 0; i < ruta.size(); ++i) {
+            cout << "  ";
+            ruta[i].mostrar();
+            cout << "\n";
+            tTotal += ruta[i].tiempo;
+            cTotal += ruta[i].cost;
+            if (guardarEnPath) path.push_back(ruta[i]);
+        }
+        cout << "  Total -> tiempo: " << tTotal << " | cost: " << cTotal << "\n";
+        if (guardarEnPath) cout << "  [Ruta guardada en path]\n";
     }
 
     size_t numVertices() const { return V.size(); }
@@ -404,6 +483,18 @@ private:
         }
     }
 
+    void buscarRutaCorta() {
+        if (!validarActivo()) return;
+        GrafoCuaderno& g = grafos[activo];
+        if (g.numVertices() == 0) { cout << "Sin vertices.\n"; return; }
+        g.listarVertices();
+        string origen  = leerPalabra("Vertice origen: ");
+        string destino = leerPalabra("Vertice destino: ");
+        int crit = leerEntero("Optimizar por (1. tiempo | 2. cost): ", 1, 2);
+        int guardar = leerEntero("Guardar resultado en path? (1. Si | 0. No): ", 0, 1);
+        g.calcularRutaMasCorta(origen, destino, (crit == 2 ? 'c' : 't'), guardar == 1);
+    }
+
     void mostrarMenu() const {
         cout << "\n=========================================================\n"
              << "     MENU - GESTION DE MULTIPLES GRAFOS Y PATH (JSON)    \n"
@@ -418,7 +509,8 @@ private:
              << "7. Cargar grafos desde archivo JSON\n"
              << "8. Editar elemento existente en memoria RAM\n"
              << "9. Eliminar elemento existente en memoria RAM\n"
-             << "10. Salir\n";
+             << "10. Calcular ruta mas corta (Dijkstra)\n"
+             << "11. Salir\n";
     }
 
 public:
@@ -428,7 +520,7 @@ public:
         int opcion;
         do {
             mostrarMenu();
-            opcion = leerEntero("Selecciona una opcion: ", 1, 10);
+            opcion = leerEntero("Selecciona una opcion: ", 1, 11);
 
             switch (opcion) {
                 case 1: {
@@ -500,10 +592,13 @@ public:
                     eliminarElemento();
                     break;
                 case 10:
+                    buscarRutaCorta();
+                    break;
+                case 11:
                     cout << "Hasta luego.\n";
                     break;
             }
-        } while (opcion != 10);
+        } while (opcion != 11);
     }
 };
 
