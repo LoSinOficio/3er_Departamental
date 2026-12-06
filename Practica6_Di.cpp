@@ -4,6 +4,7 @@
 #include <vector>
 #include <list>
 #include <map>
+#include <queue>
 #include <string>
 #include <limits>
 #include <algorithm>
@@ -37,8 +38,12 @@ public:
 
     DigrafoCuaderno(const string& n = "D1") : nombre(n) {}
 
+    bool existeV(const string& v) const {
+        return find(V.begin(), V.end(), v) != V.end();
+    }
+
     void addV(const string& v) {
-        if (!v.empty() && find(V.begin(), V.end(), v) == V.end()) V.push_back(v);
+        if (!v.empty() && !existeV(v)) V.push_back(v);
     }
 
     bool delV(const string& v) {
@@ -54,6 +59,80 @@ public:
 
     void addP(const string& ni, const string& nf, const string& a, int t, double c) {
         addV(ni); addV(nf); path.push_back({ni, nf, a.substr(0, 3), t, c});
+    }
+
+    // Ruta mas corta dirigida con Dijkstra (criterio: 't' tiempo, 'c' cost)
+    void rutaMasCorta(const string& origen, const string& destino, char criterio, bool guardarEnPath) {
+        if (!existeV(origen) || !existeV(destino)) {
+            cout << "Origen o destino no existe en V.\n";
+            return;
+        }
+
+        const double INF = numeric_limits<double>::infinity();
+        map<string, double> dist;
+        map<string, string> padre;
+        map<string, ArcoDirigido> arcoPrevio;
+
+        for (size_t i = 0; i < V.size(); ++i) dist[V[i]] = INF;
+        dist[origen] = 0.0;
+
+        typedef pair<double, string> Estado;
+        priority_queue<Estado, vector<Estado>, greater<Estado> > pq;
+        pq.push(make_pair(0.0, origen));
+
+        while (!pq.empty()) {
+            double dAct = pq.top().first;
+            string u = pq.top().second;
+            pq.pop();
+
+            if (dAct > dist[u]) continue;
+            if (u == destino) break;
+
+            for (size_t i = 0; i < A.size(); ++i) {
+                if (A[i].ni == u) {
+                    string v = A[i].nf;
+                    double peso = (criterio == 'c') ? A[i].cost : static_cast<double>(A[i].tiempo);
+                    if (peso < 0) continue;
+
+                    if (dist[u] + peso < dist[v]) {
+                        dist[v] = dist[u] + peso;
+                        padre[v] = u;
+                        arcoPrevio[v] = A[i];
+                        pq.push(make_pair(dist[v], v));
+                    }
+                }
+            }
+        }
+
+        if (dist[destino] == INF) {
+            cout << "No existe ruta dirigida de " << origen << " -> " << destino << ".\n";
+            return;
+        }
+
+        vector<ArcoDirigido> ruta;
+        string actual = destino;
+        while (actual != origen) {
+            ruta.push_back(arcoPrevio[actual]);
+            actual = padre[actual];
+        }
+        reverse(ruta.begin(), ruta.end());
+
+        int tSum = 0;
+        double cSum = 0.0;
+        cout << "\nRuta mas corta (" << origen << " -> " << destino << ") por "
+             << (criterio == 'c' ? "cost" : "tiempo") << ":\n";
+
+        if (guardarEnPath) path.clear();
+        for (size_t i = 0; i < ruta.size(); ++i) {
+            cout << "  ";
+            ruta[i].mostrar();
+            cout << "\n";
+            tSum += ruta[i].tiempo;
+            cSum += ruta[i].cost;
+            if (guardarEnPath) path.push_back(ruta[i]);
+        }
+        cout << "  Total -> tiempo: " << tSum << " | cost: " << cSum << "\n";
+        if (guardarEnPath) cout << "  [Ruta guardada en path]\n";
     }
 
     void mostrar() const {
@@ -189,6 +268,16 @@ class Aplicacion {
         }
     }
 
+    void buscarRutaCorta() {
+        if (!ok()) { cout << "Sin digrafo activo.\n"; return; }
+        DigrafoCuaderno& d = digrafos[activo];
+        string origen  = leerStr("Vertice origen: ");
+        string destino = leerStr("Vertice destino: ");
+        int crit = leerInt("Optimizar por (1. tiempo | 2. cost): ");
+        int guardar = leerInt("Guardar resultado en path? (1. Si | 0. No): ");
+        d.rutaMasCorta(origen, destino, (crit == 2 ? 'c' : 't'), guardar == 1);
+    }
+
 public:
     explicit Aplicacion(const string& f = "digrafos_cuaderno.json") : archivo(f) {}
 
@@ -208,7 +297,8 @@ public:
                  << " 7. Cargar digrafos desde archivo JSON\n"
                  << " 8. Editar elemento existente en memoria RAM\n"
                  << " 9. Eliminar elemento existente en memoria RAM\n"
-                 << "10. Salir\n"
+                 << "10. Calcular ruta mas corta (Dijkstra)\n"
+                 << "11. Salir\n"
                  << "=========================================================\n";
             op = leerInt("Selecciona una opcion: ");
 
@@ -236,7 +326,8 @@ public:
             else if (op == 7) cargar();
             else if (op == 8) editar();
             else if (op == 9) eliminar();
-        } while (op != 10);
+            else if (op == 10) buscarRutaCorta();
+        } while (op != 11);
     }
 };
 
